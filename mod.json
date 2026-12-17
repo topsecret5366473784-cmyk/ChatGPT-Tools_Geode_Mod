@@ -1,5 +1,5 @@
 {
-  "geode": "v6.0.0",
+  "geode": "6.0.0",
   "gd": {
     "win": "2.2091"
   },
@@ -17,7 +17,7 @@
   "settings": {
     "speed": {
       "name": "Speedhack multiplier",
-      "description": "Game speed multiplier (0.001x\u201310.000x).",
+      "description": "Game speed multiplier (0.001x–10.000x).",
       "type": "slider",
       "default": 1.0,
       "min": 0.001,
