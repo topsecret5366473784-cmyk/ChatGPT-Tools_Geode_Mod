@@ -9,6 +9,8 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include <filesystem>
+#include <fstream>
 
 using namespace geode::prelude;
 
@@ -29,7 +31,7 @@ namespace chatgpt_tools {
     static bool s_injectedInput = false;
 
     static std::filesystem::path macroDir() {
-        auto dir = Mod::get()->getSaveDir() / "macros";
+        auto dir = std::filesystem::path(Mod::get()->getSaveDir().string()) / "macros";
         std::error_code ec;
         std::filesystem::create_directories(dir, ec);
         return dir;
@@ -64,16 +66,24 @@ namespace chatgpt_tools {
             item["player2"] = event.player2;
             root["events"].push(item);
         }
-        auto result = file::writeToJson(path, root);
-        Notification::create(result.isOk() ? "Macro saved" : "Could not save macro",
-            result.isOk() ? NotificationIcon::Success : NotificationIcon::Error)->show();
+        std::ofstream output(path, std::ios::binary);
+        output << root.dump(2);
+        bool saved = output.good();
+        Notification::create(saved ? "Macro saved" : "Could not save macro",
+            saved ? NotificationIcon::Success : NotificationIcon::Error)->show();
     }
 
     static void loadMacro() {
         auto path = macroDir() / "last_recording.gptmacro";
-        auto parsed = file::readJson(path);
-        if (!parsed) {
+        std::ifstream input(path, std::ios::binary);
+        if (!input) {
             Notification::create("No saved macro found", NotificationIcon::Warning)->show();
+            return;
+        }
+        std::string jsonText((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+        auto parsed = matjson::parse(jsonText);
+        if (!parsed) {
+            Notification::create("Macro file is invalid", NotificationIcon::Error)->show();
             return;
         }
         auto events = parsed.unwrap()["events"];
@@ -121,7 +131,7 @@ namespace chatgpt_tools {
             auto makeButton = [this](char const* text, float x, float y, SEL_MenuHandler callback) {
                 auto label = CCLabelBMFont::create(text, "goldFont.fnt");
                 label->setScale(0.45f);
-                auto sprite = ButtonSprite::create(label, 0, true, 0.7f, "GJ_button_01.png");
+                auto sprite = ButtonSprite::create(text, 0, true, "goldFont.fnt", "GJ_button_01.png", 30.f, 0.7f);
                 auto item = CCMenuItemSpriteExtra::create(sprite, this, callback);
                 item->setPosition({x, y});
                 return item;
@@ -144,13 +154,13 @@ namespace chatgpt_tools {
 
             auto speedMenu = CCMenu::create();
             auto slower = CCMenuItemSpriteExtra::create(
-                ButtonSprite::create("-", 30, true, 0.7f, "GJ_button_01.png"),
+                ButtonSprite::create("-", 30, true, "goldFont.fnt", "GJ_button_01.png", 30.f, 0.7f),
                 this, menu_selector(ToolsPopup::onSlower));
             auto faster = CCMenuItemSpriteExtra::create(
-                ButtonSprite::create("+", 30, true, 0.7f, "GJ_button_01.png"),
+                ButtonSprite::create("+", 30, true, "goldFont.fnt", "GJ_button_01.png", 30.f, 0.7f),
                 this, menu_selector(ToolsPopup::onFaster));
             auto reset = CCMenuItemSpriteExtra::create(
-                ButtonSprite::create("1x", 30, true, 0.7f, "GJ_button_02.png"),
+                ButtonSprite::create("1x", 30, true, "goldFont.fnt", "GJ_button_02.png", 30.f, 0.7f),
                 this, menu_selector(ToolsPopup::onResetSpeed));
             slower->setPosition({-70.f, -72.f});
             reset->setPosition({0.f, -72.f});
