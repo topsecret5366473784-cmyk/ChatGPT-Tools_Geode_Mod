@@ -29,12 +29,32 @@ namespace chatgpt_tools {
     static size_t s_playIndex = 0;
     static std::vector<InputEvent> s_events;
     static bool s_injectedInput = false;
+    static CCTextInputNode* s_macroNameInput = nullptr;
+
+    static std::string macroName() {
+        if (!s_macroNameInput) return {};
+        auto raw = std::string(s_macroNameInput->getString());
+        std::string safe;
+        for (unsigned char ch : raw) {
+            if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+                (ch >= '0' && ch <= '9') || ch == '-' || ch == '_') {
+                safe.push_back(static_cast<char>(ch));
+            }
+        }
+        return safe.substr(0, 40);
+    }
 
     static std::filesystem::path macroDir() {
         auto dir = std::filesystem::path(Mod::get()->getSaveDir().string()) / "macros";
         std::error_code ec;
         std::filesystem::create_directories(dir, ec);
         return dir;
+    }
+
+    static std::filesystem::path namedMacroPath() {
+        auto name = macroName();
+        if (name.empty()) return {};
+        return macroDir() / (name + ".gptmacro");
     }
 
     static void stopMacro() {
@@ -53,7 +73,11 @@ namespace chatgpt_tools {
             Notification::create("No macro events to save", NotificationIcon::Warning)->show();
             return;
         }
-        auto path = macroDir() / "last_recording.gptmacro";
+        auto path = namedMacroPath();
+        if (path.empty()) {
+            Notification::create("Enter a macro name (letters, numbers, - or _)", NotificationIcon::Warning)->show();
+            return;
+        }
         matjson::Value root = matjson::Value::object();
         root["format"] = "chatgpt-tools-macro";
         root["version"] = 1;
@@ -74,7 +98,11 @@ namespace chatgpt_tools {
     }
 
     static void loadMacro() {
-        auto path = macroDir() / "last_recording.gptmacro";
+        auto path = namedMacroPath();
+        if (path.empty()) {
+            Notification::create("Enter a macro name (letters, numbers, - or _)", NotificationIcon::Warning)->show();
+            return;
+        }
         std::ifstream input(path, std::ios::binary);
         if (!input) {
             Notification::create("No saved macro found", NotificationIcon::Warning)->show();
@@ -95,7 +123,7 @@ namespace chatgpt_tools {
         for (auto const& item : events) {
             s_events.push_back({
                 item["frame"].asUInt().unwrapOr(0),
-                item["button"].asInt().unwrapOr(1),
+                static_cast<int>(item["button"].asInt().unwrapOr(1)),
                 item["down"].asBool().unwrapOr(false),
                 item["player2"].asBool().unwrapOr(false)
             });
@@ -144,6 +172,12 @@ namespace chatgpt_tools {
             menu->addChild(makeButton("LOAD", 48.f, -24.f, menu_selector(ToolsPopup::onLoad)));
             menu->setPosition({win.width / 2, win.height / 2});
             this->addChild(menu);
+
+            auto macroInput = CCTextInputNode::create(190.f, 30.f, "Macro name", "bigFont.fnt");
+            macroInput->setPosition({win.width / 2, win.height / 2 + 55.f});
+            macroInput->setID("macro-name-input");
+            this->addChild(macroInput);
+            s_macroNameInput = macroInput;
 
             auto speedText = CCLabelBMFont::create(
                 fmt::format("SPEED: {:.3f}x", s_speed).c_str(), "bigFont.fnt");
