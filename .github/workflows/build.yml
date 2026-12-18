@@ -3,7 +3,7 @@ name: Build ChatGPT Tools
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
+    branches: [main, master, 'fix/**']
 
 permissions:
   contents: read
